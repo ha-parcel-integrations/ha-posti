@@ -4,6 +4,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 import pytest
@@ -125,6 +126,11 @@ def _contents(entry: MockConfigEntry, code: str):
         *getattr(coordinator, "outgoing_delivered", []),
     ]
     return {p["barcode"]: p for p in parcels}[code]["contents"]
+
+
+async def _flush_storage(hass) -> None:
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
+    await hass.async_block_till_done()
 
 
 def _handler(hass, service: str):
@@ -293,6 +299,35 @@ async def test_untrack_drops_the_contents(hass):
     assert entry.runtime_data.coordinator.contents_store.get(IN_CODE) is None
 
 
+async def test_untrack_on_an_unloaded_hub_drops_the_stored_contents(hass, hass_storage):
+    entry = _hub([IN_CODE, OTHER_CODE])
+    await _setup(hass, entry)
+    for code in (IN_CODE, OTHER_CODE):
+        await _call(
+            hass, "update_contents", {CONF_TRACKING_CODE: code, "contents": SHOES}
+        )
+    await _flush_storage(hass)
+    key = f"{DOMAIN}.contents.{entry.entry_id}"
+    assert set(hass_storage[key]["data"]["by_code"]) == {IN_CODE, OTHER_CODE}
+
+    entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    with patch(PARCEL, side_effect=_hit):
+        await _call(hass, "untrack_parcel", {CONF_TRACKING_CODE: IN_CODE})
+        await _flush_storage(hass)
+    assert entry.options[CONF_PARCELS] == [{CONF_TRACKING_CODE: OTHER_CODE}]
+    assert hass_storage[key]["data"]["by_code"] == {OTHER_CODE: SHOES}
+
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    with patch(PARCEL, side_effect=_hit):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        await _call(hass, "track_parcel", {CONF_TRACKING_CODE: IN_CODE})
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=30))
+        await hass.async_block_till_done()
+    assert _contents(entry, IN_CODE) is None
+    assert _contents(entry, OTHER_CODE) == SHOES
+
+
 async def test_the_store_keeps_200_codes_and_drops_the_oldest(hass):
     entry = _hub([IN_CODE])
     await _setup(hass, entry)
@@ -376,7 +411,7 @@ async def test_a_hub_that_is_not_loaded_is_refused(hass):
     )()
     with pytest.raises(ServiceValidationError):
         await track(contents_call)
-    # Untracking never needs the store, so an unloaded hub is simply edited.
+    # Untracking needs no loaded hub, so an unloaded one is simply edited.
     await untrack(type("Call", (), {"data": {CONF_TRACKING_CODE: IN_CODE}})())
     assert entry.options[CONF_PARCELS] == []
 
