@@ -94,7 +94,7 @@ ordinary `200` with `data: null` and `errors[0].errorType == "Unauthorized"`
 (missing/expired `Authorization`) — both trigger exactly one remint-and-retry,
 never an infinite loop.
 
-**OmaPosti account source (`account/`) — pre-release, provisional.** Posti
+**OmaPosti account source (`account/`) — provisional.** Posti
 retired the password login in October 2026. The source now uses
 strong-authentication login (`account/login.py`) and keeps it alive as a
 trusted device (`account/device.py`) — an unpublished flow, not a documented
@@ -162,9 +162,10 @@ stages again. `eventDescription` is a plain string here. OmaPosti has no
 dimensions; `planned_from` is `delivery.time.timestamp` (unconfirmed, so
 `delivery_window` stays pending) and `planned_to` is the end of that day.
 Account polling never suspends (one batched call, fixed `MID_INTERVAL_MINUTES`
-cadence, `delivered_codes` always empty). **This is why the release is 0.x, not
-1.0** — promote only once a real account confirms the login, the envelope,
-event order and status literals.
+cadence, `delivered_codes` always empty). **No real account has confirmed this
+source**, although the release is past 1.0.0 (help-wanted #1 and #2): treat the
+login, the envelope, event order and status literals as provisional and keep the
+warnings until one does.
 
 **`url` is `https://www.posti.fi/seuranta/{code}` on both sources.**
 Verified live in a browser on 2026-09-27: the page runs the lookup for the
