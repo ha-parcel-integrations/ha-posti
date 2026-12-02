@@ -51,6 +51,7 @@ A custom Home Assistant integration that tracks your [Posti](https://www.posti.f
 - Home Assistant 2025.12 or newer
 - Either a Posti parcel and its tracking code (from the shipping confirmation email or the missed-delivery card), or an OmaPosti account (you sign in with your bank or Mobiilivarmenne)
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (recommended)
@@ -66,6 +67,7 @@ Or click the button below to open it directly in the Marketplace:
 ### Manual
 
 Copy `custom_components/posti` into your `config/custom_components/` folder and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
