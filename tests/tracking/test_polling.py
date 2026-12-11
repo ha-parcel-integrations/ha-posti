@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from custom_components.posti.const import ParcelStatus
 from custom_components.posti.tracking.coordinator import (
+    _ANCHOR_SLACK,
     HOT_INTERVAL_MINUTES,
     MID_INTERVAL_MINUTES,
     _hottest_tier_minutes,
@@ -81,13 +82,13 @@ def test_next_update_interval_none_tier_suspends():
 
 def test_next_update_interval_in_quiet_window_jumps_to_anchor():
     result = _next_update_interval(_dt(2), HOT_INTERVAL_MINUTES, "entry1")
-    assert result == _next_anchor(_dt(2)) - _dt(2)
+    assert result == _next_anchor(_dt(2)) - _dt(2) + _ANCHOR_SLACK
 
 
 def test_next_update_interval_candidate_falling_into_quiet_window():
     # Just before midnight with a long tier: the candidate lands after 00:00.
     result = _next_update_interval(_dt(23, 58), MID_INTERVAL_MINUTES, "entry1")
-    assert result == _next_anchor(_dt(23, 58)) - _dt(23, 58)
+    assert result == _next_anchor(_dt(23, 58)) - _dt(23, 58) + _ANCHOR_SLACK
 
 
 def test_next_update_interval_normal_case_includes_stagger():
@@ -99,3 +100,16 @@ def test_next_update_interval_normal_case_includes_stagger():
 
 def test_stagger_minutes_is_deterministic():
     assert _stagger_minutes("same") == _stagger_minutes("same")
+
+
+def test_a_poll_just_before_an_anchor_does_not_loop():
+    # Home Assistant can fire the anchor poll up to a second early; its
+    # follow-up must still land past the anchor, not a moment later.
+    for anchor in (
+        datetime(2026, 1, 2, 0, 0, tzinfo=UTC),
+        datetime(2026, 1, 2, 6, 0, tzinfo=UTC),
+    ):
+        early = anchor - timedelta(milliseconds=500)
+        interval = _next_update_interval(early, HOT_INTERVAL_MINUTES, "entry-1")
+        assert interval is not None
+        assert early + interval - timedelta(seconds=1) > anchor
