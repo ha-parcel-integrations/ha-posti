@@ -47,7 +47,7 @@ you act in one of these areas:
 ## Carrier-specific notes
 
 **Two genuinely separate sources, one domain — `tracking/` and `account/`
-subpackages**, mirroring the `ha-bpost` pattern. Each owns its own client,
+subpackages**. Each owns its own client,
 coordinator and normaliser; nothing is shared beyond the domain-root
 presentation layer (`const.py`, `device.py`, `events.py`, `diagnostics.py`,
 `sensor.py`/`calendar.py`/`button.py`/`device_trigger.py`). There is
@@ -149,7 +149,7 @@ other role counts as incoming so a new value can never make parcels disappear.
 Outgoing parcels live in `coordinator.outgoing` / `outgoing_delivered` (the
 unique-id suffixes `_outgoing_parcels` and `_outgoing_delivered_parcels` are
 what the aggregator buckets by), fire only `_outgoing_parcel_status_changed` /
-`_outgoing_parcel_delivered` and get no per-parcel sensors, as in `ha-bpost`.
+`_outgoing_parcel_delivered` and get no per-parcel sensors.
 `displayName` is the other party: the sender of an incoming parcel, the
 receiver of an outgoing one. `status.main` is the **same field name** as on the tracking route but
 the account keeps its own map (`account/parcels.py`) because it knows the
