@@ -162,10 +162,17 @@ class PostiTrackingCoordinator(DataUpdateCoordinator[list[dict]]):
 
     @callback
     def async_reapply_contents(self) -> None:
-        """Re-read the contents store into the published parcels, without a poll."""
-        for parcel in [*(self.data or []), *self.delivered]:
-            parcel["contents"] = None
-            self._apply_contents(parcel)
+        """Re-read the contents store into the published parcels, without a poll.
+
+        Publishes new dicts: Home Assistant's current states hold the old ones,
+        so changing those in place would look like no change at all.
+        """
+
+        def reapplied(parcels: list[dict]) -> list[dict]:
+            return [self._apply_contents({**p, "contents": None}) for p in parcels]
+
+        self.data = reapplied(self.data or [])
+        self.delivered = reapplied(self.delivered)
         self.async_update_listeners()
 
     @property
