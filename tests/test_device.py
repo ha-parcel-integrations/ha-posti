@@ -20,16 +20,10 @@ def test_tracking_hub_device_name():
     assert info["name"] == "Posti"
 
 
-def test_account_device_name_includes_username():
+def test_account_device_name_leaves_out_the_username():
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={CONF_SOURCE: SOURCE_ACCOUNT, CONF_USERNAME: "jane.doe"},
     )
     info = build_device_info(entry)
-    assert info["name"] == "Posti (jane.doe)"
-
-
-def test_account_device_without_username_falls_back():
-    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SOURCE: SOURCE_ACCOUNT})
-    info = build_device_info(entry)
-    assert info["name"] == "Posti"
+    assert info["name"] == "Posti account"

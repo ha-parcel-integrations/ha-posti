@@ -11,7 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceEntryType
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import CONF_SOURCE, CONF_USERNAME, DOMAIN, SOURCE_ACCOUNT
+from .const import CONF_SOURCE, DOMAIN, SOURCE_ACCOUNT
 
 CONFIGURATION_URL = "https://www.posti.fi/"
 
@@ -21,15 +21,13 @@ ATTRIBUTION = "Data provided by Posti"
 def build_device_info(entry: ConfigEntry) -> DeviceInfo:
     """Return the DeviceInfo shared by every entity of this Posti hub.
 
-    An account entry's device is named after its username so multiple
-    OmaPosti accounts stay distinguishable; the tracking hub is a single
-    instance and needs no discriminator.
+    The account is left out of the name: every Home Assistant user can read
+    it in friendly names and entity ids, not just admins.
     """
     is_account = entry.data.get(CONF_SOURCE) == SOURCE_ACCOUNT
-    username = entry.data.get(CONF_USERNAME)
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
-        name=f"Posti ({username})" if is_account and username else "Posti",
+        name="Posti account" if is_account else "Posti",
         manufacturer="Posti",
         entry_type=DeviceEntryType.SERVICE,
         configuration_url=CONFIGURATION_URL,
