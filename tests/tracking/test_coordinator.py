@@ -158,6 +158,60 @@ async def test_429_raises_update_failed_with_backoff(hass):
     assert err.value.retry_after
 
 
+async def test_a_failed_first_fetch_keeps_the_parcel_and_the_polling(hass):
+    """A delivered parcel next to it must not let polling stop."""
+    entry = _entry_with(_parcels(OTHER_CODE, TRACKING_CODE))
+    entry.add_to_hass(hass)
+    client = _client()
+
+    async def _get(code):
+        if code == TRACKING_CODE:
+            raise PostiTrackingApiError("HTTP 500")
+        return delivered_hit(code)
+
+    client.async_get_parcel.side_effect = _get
+    coordinator = PostiTrackingCoordinator(hass, client, entry)
+
+    # The second poll skips the delivered parcel, so every fetch in it fails.
+    for _ in range(2):
+        data = await coordinator._async_update_data()
+
+        assert [parcel["barcode"] for parcel in data] == [TRACKING_CODE]
+        assert data[0]["status"] == ParcelStatus.UNKNOWN
+        assert coordinator.update_interval is not None
+
+
+async def test_a_failed_first_fetch_does_not_fake_a_delivery(hass):
+    """After a restart, a parcel delivered long ago may fail its first fetch."""
+    entry = _entry_with(_parcels(TRACKING_CODE, OTHER_CODE))
+    entry.add_to_hass(hass)
+    client = _client()
+    failing = True
+
+    async def _get(code):
+        if code == TRACKING_CODE:
+            return unknown_status_hit(code)
+        if failing:
+            raise PostiTrackingApiError("HTTP 500")
+        return delivered_hit(code)
+
+    client.async_get_parcel.side_effect = _get
+    coordinator = PostiTrackingCoordinator(hass, client, entry)
+
+    fired = []
+    for suffix in ("parcel_registered", "parcel_status_changed", "parcel_delivered"):
+        hass.bus.async_listen(f"{DOMAIN}_{suffix}", lambda e: fired.append(e))
+
+    await coordinator._async_update_data()
+    await coordinator._async_update_data()
+    failing = False
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert len(coordinator.delivered) == 1
+    assert fired == []
+
+
 async def test_delivered_code_skipped_from_fetch(hass):
     entry = _entry_with(_parcels(TRACKING_CODE, OTHER_CODE))
     entry.add_to_hass(hass)
